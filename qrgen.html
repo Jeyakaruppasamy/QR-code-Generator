@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Code Generator</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        input:focus {
+            border-color: #4CAF50;
+            outline: none;
+        }
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin: 30px 0;
+        }
+        button {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .btn-primary {
+            background-color: #4CAF50;
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: #45a049;
+        }
+        .btn-secondary {
+            background-color: #2196F3;
+            color: white;
+        }
+        .btn-secondary:hover {
+            background-color: #0b7dda;
+        }
+        .qr-container {
+            text-align: center;
+            margin: 30px 0;
+            padding: 20px;
+            border: 2px dashed #ddd;
+            border-radius: 10px;
+            min-height: 300px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .status-message {
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+            text-align: center;
+            font-weight: bold;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        .qr-image {
+            max-width: 256px;
+            max-height: 256px;
+            margin: 20px 0;
+        }
+        .download-btn {
+            background-color: #ff9800;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-top: 10px;
+        }
+        .download-btn:hover {
+            background-color: #e68900;
+        }
+        .placeholder {
+            color: #999;
+        }
+        .verification-section {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #ddd;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1> QR Code Generator</h1>
+        
+        <form id="qrForm">
+            <div class="form-group">
+                <label for="fullName">Full Name *</label>
+                <input type="text" id="fullName" placeholder="Enter your full name" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="mobileNumber">Mobile Number *</label>
+                <input type="tel" id="mobileNumber" placeholder="Enter your mobile number" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="email">Email Address *</label>
+                <input type="email" id="email" placeholder="Enter your email address" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="itemName">Item Name *</label>
+                <input type="text" id="itemName" placeholder="Enter item name" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="quantity">Quantity *</label>
+                <input type="number" id="quantity" placeholder="Enter quantity" required>
+            </div>
+
+            <div class="button-group">
+                <button type="button" class="btn-primary" onclick="generateQRCode()">Generate QR Code</button>
+            </div>
+        </form>
+
+        <div id="statusMessage" class="status-message info">
+            Ready to generate QR code. Fill in the details and click "Generate QR Code".
+        </div>
+
+        <div class="qr-container">
+            <div id="qrcode">
+                <p class="placeholder">Your QR code will appear here after generation</p>
+            </div>
+            <div id="qrInfo"></div>
+            <button class="download-btn" onclick="downloadQRCode()" style="display: none;" id="downloadBtn">Download QR Code</button>
+        </div>
+
+        <!-- Verification Section -->
+        <div class="verification-section">
+            <h2>Verify QR Code</h2>
+            <div class="form-group">
+                <label for="verificationCode">Enter 6-digit Verification Code *</label>
+                <input type="text" id="verificationCode" placeholder="Enter 6-digit code" maxlength="6" required>
+            </div>
+            <button type="button" class="btn-secondary" onclick="verifyCode()">Verify Code</button>
+            <div id="verificationStatus" class="status-message" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration - UPDATE THESE URLs to match your backend endpoints
+        const BACKEND_CONFIG = {
+            baseURL: 'http://localhost:3000', // Change to your backend URL
+            endpoints: {
+                generateQR: '/api/generate-qr',
+                verifyCode: '/api/verify-code'
+            }
+        };
+
+        function showStatus(message, type = 'info') {
+            const statusDiv = document.getElementById('statusMessage');
+            statusDiv.innerHTML = message;
+            statusDiv.className = `status-message ${type}`;
+        }
+
+        function showVerificationStatus(message, type = 'info') {
+            const statusDiv = document.getElementById('verificationStatus');
+            statusDiv.innerHTML = message;
+            statusDiv.className = `status-message ${type}`;
+            statusDiv.style.display = 'block';
+        }
+
+        function getFormData() {
+            return {
+                fullName: document.getElementById('fullName').value.trim(),
+                mobileNumber: document.getElementById('mobileNumber').value.trim(),
+                email: document.getElementById('email').value.trim(),
+                itemName: document.getElementById('itemName').value.trim(),
+                quantity: document.getElementById('quantity').value.trim()
+            };
+        }
+
+        function validateForm(formData) {
+            if (!formData.fullName) {
+                showStatus('Please enter Full Name', 'error');
+                return false;
+            }
+            if (!formData.mobileNumber) {
+                showStatus('Please enter Mobile Number', 'error');
+                return false;
+            }
+            if (!formData.email) {
+                showStatus('Please enter Email Address', 'error');
+                return false;
+            }
+            if (!formData.itemName) {
+                showStatus('Please enter Item Name', 'error');
+                return false;
+            }
+            if (!formData.quantity) {
+                showStatus('Please enter Quantity', 'error');
+                return false;
+            }
+            return true;
+        }
+
+        // Generate QR Code via Backend API
+        async function generateQRCode() {
+            const formData = getFormData();
+            
+            // Validate form
+            if (!validateForm(formData)) {
+                return;
+            }
+            
+            showStatus('Sending request to backend...', 'info');
+            
+            try {
+                const response = await fetch(`${BACKEND_CONFIG.baseURL}${BACKEND_CONFIG.endpoints.generateQR}`, {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(formData)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showStatus('QR code generated successfully!', 'success');
+                    displayQRCode(result);
+                } else {
+                    throw new Error(result.message || 'Failed to generate QR code');
+                }
+                
+            } catch (error) {
+                console.error('Backend error:', error);
+                showStatus(`Error: ${error.message}`, 'error');
+            }
+        }
+
+        function displayQRCode(result) {
+            const container = document.getElementById('qrcode');
+            container.innerHTML = '';
+
+            // Handle different backend response formats
+            if (result.qrImageUrl) {
+                // Backend returns URL to QR image
+                const img = document.createElement('img');
+                img.src = result.qrImageUrl;
+                img.alt = 'QR Code';
+                img.className = 'qr-image';
+                container.appendChild(img);
+            }
+            else if (result.qrData && result.qrData.startsWith('data:image')) {
+                // Backend returns base64 image data
+                const img = document.createElement('img');
+                img.src = result.qrData;
+                img.alt = 'QR Code';
+                img.className = 'qr-image';
+                container.appendChild(img);
+            }
+            else if (result.image) {
+                // Backend returns base64 string without data URL prefix
+                const img = document.createElement('img');
+                img.src = `data:image/png;base64,${result.image}`;
+                img.alt = 'QR Code';
+                img.className = 'qr-image';
+                container.appendChild(img);
+            }
+            else {
+                container.innerHTML = '<p class="error">Error: Could not display QR code from backend response</p>';
+                console.log('Backend response:', result);
+            }
+
+            // Show QR info if available
+            if (result.verificationCode) {
+                document.getElementById('qrInfo').innerHTML = `
+                    <strong>Verification Code: ${result.verificationCode}</strong><br>
+                    <small>Use this code to verify the QR code</small>
+                `;
+            }
+
+            document.getElementById('downloadBtn').style.display = 'block';
+        }
+
+        function downloadQRCode() {
+            const qrImage = document.querySelector('#qrcode img');
+            if (qrImage && qrImage.src) {
+                const link = document.createElement('a');
+                link.download = `QRCode-${document.getElementById('fullName').value || 'data'}-${new Date().getTime()}.png`;
+                link.href = qrImage.src;
+                link.click();
+                showStatus('QR code downloaded successfully!', 'success');
+            } else {
+                showStatus('No QR code available to download', 'error');
+            }
+        }
+
+        // Verify Code via Backend API
+        async function verifyCode() {
+            const verificationCode = document.getElementById('verificationCode').value.trim();
+            
+            if (!verificationCode || verificationCode.length !== 6) {
+                showVerificationStatus('Please enter a valid 6-digit code', 'error');
+                return;
+            }
+
+            showVerificationStatus('Verifying code...', 'info');
+
+            try {
+                const response = await fetch(`${BACKEND_CONFIG.baseURL}${BACKEND_CONFIG.endpoints.verifyCode}`, {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ code: verificationCode })
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    showVerificationStatus('✅ Verification successful!', 'success');
+                } else {
+                    showVerificationStatus('❌ Verification failed: ' + (result.message || 'Invalid code'), 'error');
+                }
+                
+            } catch (error) {
+                console.error('Verification error:', error);
+                showVerificationStatus(`Error: ${error.message}`, 'error');
+            }
+        }
+
+        // Initialize
+        window.addEventListener('load', function() {
+            showStatus('Ready to generate QR codes. Make sure your backend is running.', 'info');
+        });
+
+        // Form submission handler
+        document.getElementById('qrForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            generateQRCode();
+        });
+    </script>
+</body>
+</html>
